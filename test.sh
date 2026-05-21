@@ -1,3 +1,40 @@
+#!/usr/bin/env bash
+# Structural checks: verify TorSetup.sh has GPG key fetch in correct order before running.
+SCRIPT="$(dirname "$0")/TorSetup.sh"
+
+pass() { echo "PASS: $1"; }
+fail() { echo "FAIL: $1" >&2; exit 1; }
+
+if [ ! -f "$SCRIPT" ]; then
+    fail "TorSetup.sh not found at $SCRIPT"
+fi
+
+gpg_line=$(grep -n "tor-archive-keyring.gpg >/dev/null" "$SCRIPT" | head -1 | cut -d: -f1)
+sources_line=$(grep -n "tee -a /etc/apt/sources.list.d/tor.list" "$SCRIPT" | head -1 | cut -d: -f1)
+
+if [ -z "$gpg_line" ]; then
+    fail "GPG key fetch not found in TorSetup.sh"
+fi
+if [ -z "$sources_line" ]; then
+    fail "tor.list entry not found in TorSetup.sh"
+fi
+if [ "$gpg_line" -lt "$sources_line" ]; then
+    pass "GPG key fetched (line $gpg_line) before sources added (line $sources_line)"
+else
+    fail "GPG key fetched (line $gpg_line) AFTER sources added (line $sources_line) — apt update will fail with NO_PUBKEY"
+fi
+
+gpg_cmd=$(grep "tor-archive-keyring.gpg >/dev/null" "$SCRIPT")
+if echo "$gpg_cmd" | grep -q "sudo tee"; then
+    pass "GPG keyring write uses sudo tee"
+else
+    fail "GPG keyring write missing sudo — write to /usr/share/keyrings/ will fail without root"
+fi
+
+echo "All structural checks passed."
+echo "---"
+echo "Running test setup (requires root, Ubuntu/Debian host)..."
+
 sudo apt update
 sudo apt upgrade -y
 
