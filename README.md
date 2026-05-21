@@ -1,6 +1,6 @@
 # TorSetup
 
-Sets up a Tor middle relay on Ubuntu. Handles system updates, installs Tor from the official Tor Project repo, configures the relay, and enables unattended-upgrades so the node stays current automatically.
+Sets up a Tor middle relay on Ubuntu or Debian. Handles system updates, installs Tor from the official Tor Project repo, configures the relay, and enables unattended-upgrades so the node stays current automatically.
 
 ## What it does
 
@@ -14,7 +14,7 @@ Sets up a Tor middle relay on Ubuntu. Handles system updates, installs Tor from 
 
 ## Requirements
 
-- Ubuntu 20.04 (Focal) — see [Known Limitations](#known-limitations)
+- Ubuntu 20.04+ or Debian (uses `lsb_release` to detect your codename automatically)
 - `sudo` access
 - Port 443 open on your firewall/router (used as the ORPort)
 
@@ -28,7 +28,7 @@ You'll be prompted for:
 
 | Input | Description | Tor requirement |
 |---|---|---|
-| Nickname | Public relay name | 1–19 alphanumeric characters |
+| Nickname | Public relay name | 1–19 alphanumeric characters — script exits immediately if invalid |
 | Contact email | Listed in the relay descriptor | Any valid email |
 | Monthly bandwidth | GB cap per month | Defaults to 1000 GB if blank |
 
@@ -41,27 +41,27 @@ You'll be prompted for:
 
 ## Running tests
 
-`test.sh` validates that `TorSetup.sh` is structurally correct (GPG key order, sudo usage) before running. On a real Ubuntu host with `sudo`:
+`test.sh` runs structural checks against `TorSetup.sh` before any packages are installed. The checks require no root and no packages:
 
 ```bash
-sudo bash test.sh
+bash test.sh
 ```
 
-To run only the structural checks (no root needed, no packages installed):
+To run only the structural checks and skip the live setup section, exit after the `---` separator line or stop at the first `sudo apt update`.
 
-```bash
-bash -c '
-SCRIPT="./TorSetup.sh"
-gpg_line=$(grep -n "tor-archive-keyring.gpg >/dev/null" "$SCRIPT" | head -1 | cut -d: -f1)
-sources_line=$(grep -n "tee -a /etc/apt/sources.list.d/tor.list" "$SCRIPT" | head -1 | cut -d: -f1)
-[ "$gpg_line" -lt "$sources_line" ] && echo PASS || echo FAIL
-'
+Example output:
+
 ```
-
-## Known limitations
-
-- Hardcoded to Ubuntu 20.04 (`focal`) in the Tor Project sources entry. Will fail on 22.04+. Fix: replace `focal` in `TorSetup.sh` line 47 with `$(lsb_release -cs)`.
-- No validation on the relay nickname — Tor will reject names outside `[A-Za-z0-9]{1,19}` at startup without a clear error.
+PASS: GPG key fetched (line 44) before sources added (line 47)
+PASS: GPG keyring write uses sudo tee
+PASS: Distro codename uses lsb_release (not hardcoded)
+PASS: No conflicting SOCKSPort 0.0.0.0 sed line found
+PASS: Nickname validation regex present
+PASS: Valid nickname accepted: 'MyRelay'
+...
+Results: 14 passed, 0 failed.
+All structural checks passed.
+```
 
 ## After setup
 

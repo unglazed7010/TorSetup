@@ -3,6 +3,11 @@ read -p "Enter your email address: " contact_info
 read -p "Enter your monthly allotted bandwidth in GB: " bandwidth
 bandwidth=${bandwidth:-1000}
 
+if ! [[ "$nickname" =~ ^[A-Za-z0-9]{1,19}$ ]]; then
+    echo "Error: nickname must be 1-19 alphanumeric characters (no spaces or symbols)." >&2
+    exit 1
+fi
+
 # Update system packages
 sudo apt update
 sudo apt upgrade -y
@@ -17,7 +22,7 @@ config_file="/etc/apt/apt.conf.d/50unattended-upgrades"
 if [ -f "$config_file" ]; then
     # Backup the original file before making changes
     cp "$config_file" "$config_file.bak"
-    
+
     # Replace the block of code in the file
     sed -i '/Unattended-Upgrade::Allowed-Origins {/,/};/d' "$config_file"
     cat <<EOF >> "$config_file"
@@ -35,18 +40,13 @@ else
     echo "Config file not found."
 fi
 
-# Auto-detect Debian version
-# debianversion=$(cat /etc/debian_version | cut -d'/' -f1)
-# echo "Auto-detected Debian version is ${debianversion}"
-
 # Add the GPG key before writing sources — apt update fails NO_PUBKEY otherwise
 wget -qO- https://deb.torproject.org/torproject.org/A3C4F0F979CAA22CDBA8F512EE8CBC9E886DDD89.asc | gpg --dearmor | sudo tee /usr/share/keyrings/tor-archive-keyring.gpg >/dev/null
 
 # Adds tor project files to update list
-# echo "Setting up your Tor sources file with your Debian version: $debianversion"
 cat <<EOL | sudo tee -a /etc/apt/sources.list.d/tor.list
-deb [signed-by=/usr/share/keyrings/tor-archive-keyring.gpg] https://deb.torproject.org/torproject.org focal main
-deb-src [signed-by=/usr/share/keyrings/tor-archive-keyring.gpg] https://deb.torproject.org/torproject.org focal main
+deb [signed-by=/usr/share/keyrings/tor-archive-keyring.gpg] https://deb.torproject.org/torproject.org $(lsb_release -cs) main
+deb-src [signed-by=/usr/share/keyrings/tor-archive-keyring.gpg] https://deb.torproject.org/torproject.org $(lsb_release -cs) main
 EOL
 
 sudo apt update
@@ -54,16 +54,15 @@ sudo apt-get install tor -y
 
 # Configure Tor
 echo "Setting up Tor with nickname: $nickname, contact info: $contact_info, bandwidth: $bandwidth GB"
-sudo sed -i 's/#SOCKSPort 9050/SOCKSPort 0.0.0.0:9050/' /etc/tor/torrc
 cat <<EOL | sudo tee -a /etc/tor/torrc
 Nickname $nickname
 ContactInfo $contact_info
-ORPort 443 
+ORPort 443
 ExitRelay 0
 SocksPort 0
 ## BANDWIDTH
 ## The config below has a maximum of ${bandwidth} GB
-## (up/down) per month, starting on the 1st 
+## (up/down) per month, starting on the 1st
 ## at midnight
 AccountingMax ${bandwidth} GB
 AccountingStart month 1 0:00
