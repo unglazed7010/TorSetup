@@ -39,6 +39,9 @@ fi
 # debianversion=$(cat /etc/debian_version | cut -d'/' -f1)
 # echo "Auto-detected Debian version is ${debianversion}"
 
+# Add the GPG key before writing sources — apt update fails NO_PUBKEY otherwise
+wget -qO- https://deb.torproject.org/torproject.org/A3C4F0F979CAA22CDBA8F512EE8CBC9E886DDD89.asc | gpg --dearmor | sudo tee /usr/share/keyrings/tor-archive-keyring.gpg >/dev/null
+
 # Adds tor project files to update list
 # echo "Setting up your Tor sources file with your Debian version: $debianversion"
 cat <<EOL | sudo tee -a /etc/apt/sources.list.d/tor.list
@@ -48,9 +51,6 @@ EOL
 
 sudo apt update
 sudo apt-get install tor -y
-
-# Add the GPG Key
-wget -qO- https://deb.torproject.org/torproject.org/A3C4F0F979CAA22CDBA8F512EE8CBC9E886DDD89.asc | gpg --dearmor | tee /usr/share/keyrings/tor-archive-keyring.gpg >/dev/null
 
 # Configure Tor
 echo "Setting up Tor with nickname: $nickname, contact info: $contact_info, bandwidth: $bandwidth GB"
